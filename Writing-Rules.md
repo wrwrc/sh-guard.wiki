@@ -68,11 +68,18 @@ one that exists wins; they are not merged.
 Project rules are loaded **first** and the user's rules **second**, so when two
 rules disagree about the same thing, yours is applied last and wins.
 
-You can also pass a file explicitly:
+Both are read automatically; you don't need a flag for either. To use a
+different file instead, pass it explicitly:
 
 ```bash
 sh-guard --rules ./my-rules.toml "kubectl delete pod web-1"
 ```
+
+**`--rules` replaces both files, it does not add to them.** With the flag,
+neither `~/.config/sh-guard/rules.toml` nor the project's `.sh-guard.toml` is
+read — only the file you named. That makes it the way to test one file in
+isolation, and the wrong way to add a few extra rules on top of your usual
+ones: put those in `~/.config/sh-guard/rules.toml` instead.
 
 A file passed with `--rules` is fully trusted — you chose it deliberately.
 
@@ -551,7 +558,9 @@ then = { score = { cap = 20 } }
 
 ## Debugging a rule
 
-Run the CLI against the file directly and read the score and reason:
+Run the CLI against the file directly and read the score and reason. Because
+`--rules` replaces your usual files, this shows that file's rules and nothing
+else:
 
 ```bash
 sh-guard --rules ./rules.toml --json "kubectl delete pod web-1" | jq '{score, level, reason}'
@@ -581,12 +590,15 @@ Work down this list when a rule doesn't fire:
    it stops at 21 and stops entirely when a severe risk factor is present. Test
    the same file with `--rules` to see what it would do trusted.
 4. **Did another rule win?** Every match applies, in order, user file last.
+   `--rules` isolates one file; without it, both of your files are in effect.
 
-Comparing against no rules at all isolates it:
+Comparing three runs isolates it. An empty rules file is a true baseline,
+since passing any file stops the defaults from loading:
 
 ```bash
-sh-guard --json "…" | jq .score            # baseline
-sh-guard --rules ./rules.toml --json "…" | jq .score
+sh-guard --rules /dev/null --json "…" | jq .score      # no rules at all
+sh-guard --rules ./rules.toml --json "…" | jq .score   # this file alone
+sh-guard --json "…" | jq .score                         # your usual user + project rules
 ```
 
 ---
